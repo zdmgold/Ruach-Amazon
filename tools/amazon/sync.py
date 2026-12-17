@@ -18,7 +18,7 @@ import os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 PROTECTED = ('README.md', 'tools/amazon/', 'store_submission/amazon/', 'docs/amazon.md',
-             '.github/workflows/amazon_build.yml', '.github/workflows/amazon_emulator.yml')
+             '.github/workflows/amazon_build.yml', '.github/workflows/amazon_emulator.yml', '.github/workflows/amazon_signing_check.yml')
 SKIP_UPSTREAM = ('.github/workflows/three_d.yml', '.github/workflows/build_and_deploy.yml',
                  '.github/workflows/emulator.yml', '.github/workflows/smoke_apk.yml',
                  '.github/workflows/bootstrap.yml', '.github/workflows/pub_api.yml',
