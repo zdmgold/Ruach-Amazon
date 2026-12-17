@@ -16,6 +16,10 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/local/.ghcup /usr/share/swift
+          df -h / | tail -1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,6 +39,10 @@ jobs:
         run: |
           flutter pub get
           flutter build apk --release --target-platform android-x64 --dart-define=RUACH_3D=true --dart-define=RUACH_TEST=true
+      - name: Free disk space after the build
+        run: |
+          rm -rf ~/.gradle/caches app/build/app/intermediates app/build/app/tmp app/.dart_tool/flutter_build
+          df -h / | tail -1
       - name: Install Pillow
         run: pip install --break-system-packages pillow || pip install pillow
       - name: Walk through the game on a tablet emulator
