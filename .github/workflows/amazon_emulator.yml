@@ -1,0 +1,52 @@
+name: amazon_emulator
+
+# Manual only. Builds the Amazon variant as an x86_64 test build and walks it
+# on a Fire-like tablet emulator (Android 11 like Fire OS 8, no Google Play
+# services, 800x1280 like a Fire HD 8). Each screenshot is printed as base64
+# between SHOT_BEGIN and SHOT_END in the job log (tools/shots_walk.sh).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build for the emulator (3D, test build)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-x64 --dart-define=RUACH_3D=true --dart-define=RUACH_TEST=true
+      - name: Install Pillow
+        run: pip install --break-system-packages pillow || pip install pillow
+      - name: Walk through the game on a tablet emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: Nexus 7
+          ram-size: 2048M
+          disable-animations: true
+          script: |
+            adb install -r app/build/app/outputs/flutter-apk/app-release.apk
+            adb shell monkey -p com.zdmgold.ruach -c android.intent.category.LAUNCHER 1
+            bash tools/shots_walk.sh
