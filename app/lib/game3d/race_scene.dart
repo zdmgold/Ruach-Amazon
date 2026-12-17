@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -64,7 +65,9 @@ class _RaceScene3DState extends State<RaceScene3D> with SingleTickerProviderStat
     _world?.dispose();
     _world = null;
     widget.onReady?.call(false);
+    final Stopwatch loading = Stopwatch()..start();
     _World.build(sim, widget.race).then((_World world) {
+      debugPrint('RUACH_LOAD ${loading.elapsedMilliseconds} ms');
       if (!mounted || !identical(_building, sim)) {
         world.dispose();
         return;
@@ -176,14 +179,15 @@ final class _World {
   late final TrackLook look = TrackLook.of(sim.config.track);
   /// Parsed model files, kept for the whole app run and shared by every race,
   /// so a race does not decode the same files again (and again) in memory.
-  static final Map<String, sc.Node> _templates = <String, sc.Node>{};
+  static final Map<String, Future<sc.Node>> _templates = <String, Future<sc.Node>>{};
+
+  static Future<sc.Node> _template(String path) => _templates[path] ??= sc.Node.fromGlbAsset(path);
 
   /// A model for one object: shares the cached file's meshes, except when
   /// [own] is true (the ghost fades its materials, so it needs its own copy).
   static Future<sc.Node> _model(String path, {bool own = false}) async {
     if (own) return sc.Node.fromGlbAsset(path);
-    final sc.Node template = _templates[path] ??= await sc.Node.fromGlbAsset(path);
-    return _instance(template);
+    return _instance(await _template(path));
   }
 
   /// Lets go of everything in the scene when the race is over.
@@ -208,6 +212,44 @@ final class _World {
   /// Orbs farther than this from the player (metres) are hidden.
   static const double orbRange = 160;
   static const double _hidden = -100;
+
+  /// Horses decoded ahead of a race. Each horse needs its own copy (it is
+  /// animated), and decoding one is the slowest part of opening a race.
+  static final List<sc.Node> _horses = <sc.Node>[];
+  static const int _horseStock = 12;
+
+  static Future<void> _stockHorses() async {
+    while (_horses.length < _horseStock) {
+      _horses.add(await sc.Node.fromGlbAsset(VehicleModels.horse));
+    }
+  }
+
+  static Future<sc.Node> _takeHorse() async =>
+      _horses.isNotEmpty ? _horses.removeLast() : sc.Node.fromGlbAsset(VehicleModels.horse);
+
+  static bool _warm = false;
+
+  /// Loads what every race shares (the renderer and the scenery models) so a
+  /// race does not have to wait for them. Safe to call more than once.
+  static Future<void> warmUp() async {
+    if (_warm) return;
+    _warm = true;
+    try {
+      await sc.Scene.preload();
+      await _stockHorses();
+      for (final String path in PropModels.all()) {
+        await _template(path);
+      }
+      for (final List<String> looks in VehicleModels.cars.values) {
+        for (final String look in looks) {
+          final String path = 'assets/models/cars/$look.glb';
+          await _template(path);
+        }
+      }
+    } on Object {
+      _warm = false;
+    }
+  }
 
   static Future<_World> build(RaceSimulation sim, RaceProvider race) async {
     await sc.Scene.preload();
@@ -256,7 +298,9 @@ final class _World {
     _addPads(g);
     final Color? barrier = look.barrier;
     if (barrier != null) scene.add(_fromArrays(TrackMeshes.barrier(g), barrier));
+    final Stopwatch phase = Stopwatch()..start();
     await _addScenery(g);
+    debugPrint('RUACH_LOAD scenery ${phase.elapsedMilliseconds} ms');
     _addOrbs();
     _addWall();
     final GhostLap? lap = race.ghost;
@@ -266,11 +310,14 @@ final class _World {
       scene.add(ghost.root);
       _ghost = ghost;
     }
+    phase.reset();
     for (int i = 0; i < sim.cars.length; i++) {
       final _Vehicle v = await _buildVehicle(sim.cars[i], i);
       scene.add(v.root);
       _cars.add(v);
     }
+    debugPrint('RUACH_LOAD vehicles ${phase.elapsedMilliseconds} ms');
+    unawaited(_stockHorses());
     camera = sc.PerspectiveCamera(
       position: vm.Vector3(0, 6, -10),
       target: vm.Vector3(0, 1, 0),
@@ -333,7 +380,7 @@ final class _World {
       final Prop kind = look.pick(u);
       final int variant = (u * 997).floor();
       final String path = PropModels.path(kind, variant);
-      final sc.Node template = _templates[path] ??= await sc.Node.fromGlbAsset(path);
+      final sc.Node template = await _template(path);
       final double k = PropModels.scale[kind]! * (0.8 + 0.5 * ((u * 31) % 1));
       scene.add(
         sc.Node()
@@ -379,7 +426,7 @@ final class _World {
     if (VehicleModels.isChariot(kind)) {
       root.add(await _model(VehicleModels.chariot(kind, colour), own: ghost));
       for (final HorseSlot slot in VehicleModels.horses(kind)) {
-        final sc.Node model = await sc.Node.fromGlbAsset(VehicleModels.horse);
+        final sc.Node model = await _takeHorse();
         root.add(
           sc.Node()
             ..add(model)
@@ -552,3 +599,6 @@ final class _World {
       ..target = vm.Vector3(t.$1, t.$2, t.$3);
   }
 }
+
+/// Starts loading the shared 3D models in the background, once the app is up.
+Future<void> warmUpRaceScene() => _World.warmUp();
