@@ -3,15 +3,14 @@ import 'package:ruach/core/config/ad_units.dart';
 import 'package:ruach/core/config/app_config.dart';
 
 void main() {
-  test('only Google sample ids are in use until production ids exist', () {
-    for (final AdUnits u in <AdUnits>[AdUnits.androidTest, AdUnits.iosTest]) {
-      expect(u.isTest, isTrue);
-      expect(u.appId, contains('~'));
-      for (final String id in <String>[u.banner, u.interstitial, u.rewarded]) {
-        expect(id, startsWith('ca-app-pub-3940256099942544/'));
-      }
+  test('the Amazon build uses the production AdMob ids', () {
+    const AdUnits u = AdUnits.androidTest;
+    expect(u.isTest, isFalse);
+    expect(u.appId, contains('~'));
+    for (final String id in <String>[u.banner, u.interstitial, u.rewarded]) {
+      expect(id, startsWith('ca-app-pub-2731774500195310/'));
     }
-    expect(AdUnits.androidTest.banner, isNot(AdUnits.iosTest.banner));
+    expect(u.appId, startsWith('ca-app-pub-2731774500195310~'));
   });
 
   test('identity constants match the locked decisions', () {

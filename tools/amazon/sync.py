@@ -46,6 +46,7 @@ def main():
     p = os.path.join(ROOT, 'app/pubspec.yaml')
     s = open(p).read()
     s = re.sub(r'^  (in_app_purchase|in_app_review):.*\n', '', s, flags=re.M)
+    s = re.sub(r'^version: .*$', 'version: ' + open(os.path.join(HERE, 'version.txt')).read().strip(), s, count=1, flags=re.M)
     open(p, 'w').write(s)
 
     p = os.path.join(ROOT, 'app/android/app/src/main/AndroidManifest.xml')
