@@ -39,7 +39,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --release --dart-define=RUACH_3D=true
+          flutter build apk --release --dart-define=RUACH_3D=true --dart-define=RUACH_NO_PURCHASES=true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -83,7 +83,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=RUACH_3D=true
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols --dart-define=RUACH_3D=true --dart-define=RUACH_NO_PURCHASES=true
 
       - name: Confirm the APK carries the release certificate
         run: |
@@ -134,7 +134,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=RUACH_3D=true
+          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=RUACH_3D=true --dart-define=RUACH_NO_PURCHASES=true
 
       - name: Confirm the bundle carries the release certificate
         run: |

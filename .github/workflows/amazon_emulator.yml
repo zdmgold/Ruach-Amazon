@@ -29,7 +29,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-x64 --dart-define=RUACH_3D=true --dart-define=RUACH_TEST=true
+          flutter build apk --release --target-platform android-x64 --dart-define=RUACH_3D=true --dart-define=RUACH_NO_PURCHASES=true --dart-define=RUACH_TEST=true
       - uses: actions/upload-artifact@v4
         with:
           name: amazon-x64-apk
